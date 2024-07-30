@@ -1,1 +1,1 @@
-<p align="left"> Efficient inference module for Transformer-based embedding models on Hugging Face </p>
+<p align="center"><strong>Efficient inference module for Transformer-based embedding models on Hugging Face</strong></p>
