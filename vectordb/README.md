@@ -1,1 +1,1 @@
-<p align="center">VectorDB modules</p>
+<p align="center"><b>VectorDB modules</b></p>
