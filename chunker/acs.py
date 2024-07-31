@@ -1,5 +1,6 @@
 from nltk import sent_tokenize
 import spacy
+from base import Chunker
 
 class AdjacentSentenceClustering(Chunker):
 
