@@ -1,7 +1,8 @@
 import openai
 from typing import List, Dict, Any
+from base import Embedder
 
-class OpenAIEmbedding(Embedding):
+class OpenAIEmbedding(Embedder):
     
     def __init__(self, api_key: str, model: str = "text-embedding-ada-002"):
         openai.api_key = api_key
