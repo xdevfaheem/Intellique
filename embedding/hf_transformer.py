@@ -10,6 +10,7 @@ from typing import Dict
 import importlib
 import logging
 import sys
+from base import Embedder
 
 
 POOLING_MODES = (
@@ -33,7 +34,7 @@ type_checks = {
         "list": list
     }
 
-class HFEmbedder:
+class HFEmbedding(Embedder):
 
     def __init__(self,
                 model="mixedbread-ai/mxbai-embed-large-v1",
@@ -194,7 +195,7 @@ class HFEmbedder:
         return output
 
 
-    def __call__(self, input, batch_size=4, progress_bar=False, normalize=True, precision=None, include_prompt=True, prompt=None, return_type="torch"):
+    def embed(self, input, batch_size=4, progress_bar=False, normalize=True, precision=None, include_prompt=True, prompt=None, return_type="torch"):
         # precisions: "float32", "int8", "uint8", "binary", "ubinary". # default None (float32)
 
         # validate input
