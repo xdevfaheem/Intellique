@@ -45,6 +45,13 @@ class HFEmbedding(Embedder):
                 device=None,
                 pooling_strategy=["cls"],
                 truncate_dim=None,
+                batch_size=4,
+                progress_bar=False,
+                normalize=True,
+                precision=None,
+                include_prompt=True,
+                prompt=None,
+                return_type="torch",
                 model_kwargs={},
                 tokenizer_kwargs={}
             ):
@@ -86,6 +93,14 @@ class HFEmbedding(Embedder):
         self.pool_stg = pooling_strategy
         self.truncate_dim = truncate_dim
         self.pooling_out_dim = len(pooling_strategy) * self._model.config.hidden_size
+
+        self.batch_size = batch_size
+        self.progress_bar = progress_bar
+        self.normalize = normalize
+        self.precision = precision
+        self.include_prompt = include_prompt
+        self.prompt = prompt
+        self.return_type = return_type
 
         logging.info("Model's max length is {}".format(self._model.config.max_position_embeddings))
         logging.info("Embedding Dimension of the model: {}".format(self.pooling_out_dim))
@@ -195,34 +210,32 @@ class HFEmbedding(Embedder):
         return output
 
 
-    def embed(self, input, batch_size=4, progress_bar=False, normalize=True, precision=None, include_prompt=True, prompt=None, return_type="torch"):
-        # precisions: "float32", "int8", "uint8", "binary", "ubinary". # default None (float32)
-
+    def embed(self, input):
         # validate input
         inputs = self._validate_input(input)
 
         # add prompt and strip prompt in input when pooling if prompt is passed.
         prompt_len=0
-        if prompt is not None:
-            inputs = [prompt + input for input in inputs]
+        if self.prompt is not None:
+            inputs = [self.prompt + input for input in inputs]
 
             # Some models (e.g. INSTRUCTOR, GRIT) require removing the prompt before pooling
             # Tracking the prompt length allow us to remove the prompt during pooling
-            tokenized_prompt = self.tokenize([prompt])
+            tokenized_prompt = self.tokenize([self.prompt])
             if "input_ids" in tokenized_prompt:
                 prompt_len = tokenized_prompt["input_ids"].shape[-1] - 1
 
         # embedding process start
         total_embeddings = []
-        for start_index in trange(0, len(inputs), batch_size, desc="Batches", disable=not progress_bar):
+        for start_index in trange(0, len(inputs), self.batch_size, desc="Batches", disable=not self.progress_bar):
 
             # get batch
-            input_batch = inputs[start_index: batch_size+start_index]
+            input_batch = inputs[start_index: self.batch_size+start_index]
 
             # tokenize
             tokenized_inputs = self.tokenize(input_batch)
 
-            # move tensor to deviice
+            # move tensor to device
             for k, v in tokenized_inputs.items():
                 if isinstance(v, Tensor):
                     tokenized_inputs[k] = v.to(self._model.device)
@@ -234,29 +247,29 @@ class HFEmbedding(Embedder):
                 output_tokens = output_states.last_hidden_state
 
                 # pool, truncate and normalize
-                embeddings = self.pooling_function(token_embeddings=output_tokens, attention_mask=tokenized_inputs["attention_mask"], strategies=self.pool_stg, include_prompt=include_prompt, prompt_length=prompt_len)
+                embeddings = self.pooling_function(token_embeddings=output_tokens, attention_mask=tokenized_inputs["attention_mask"], strategies=self.pool_stg, include_prompt=self.include_prompt, prompt_length=prompt_len)
                 embeddings = embeddings[..., :self.truncate_dim].detach()
-                if normalize:
+                if self.normalize:
                     embeddings = F.normalize(embeddings, p=2, dim=1)
                 total_embeddings.extend(embeddings)
 
         # quantize embeddings
-        if precision and (precision != "float32"):
-            total_embeddings = quantize_embeddings(total_embeddings, precision)
+        if self.precision and (self.precision != "float32"):
+            total_embeddings = quantize_embeddings(total_embeddings, self.precision)
 
         # cast to return type passed
         if len(total_embeddings):
-            if return_type == "torch":
+            if self.return_type == "torch":
                 out = torch.stack(total_embeddings)
-            elif return_type == "numpy":
+            elif self.return_type == "numpy":
                 out = torch.stack(total_embeddings).detach().cpu().resolve_conj().resolve_neg().numpy()
-            elif return_type == "list":
+            elif self.return_type == "list":
                 out = [embedding.tolist() for embedding in total_embeddings]
             else:
-                raise ValueError("Upsupported return type! {} only supports any one of the following type: ['torch', 'numpy', 'list']. But got {}".format(self.__class__, return_type))
+                raise ValueError("Unsupported return type! {} only supports any one of the following type: ['torch', 'numpy', 'list']. But got {}".format(self.__class__, self.return_type))
 
             # Assert the type of out matches the return_type
-            assert isinstance(out, type_checks[return_type]), f"Expected type {type_checks[return_type]} but got {type(out)}"
+            assert isinstance(out, type_checks[self.return_type]), f"Expected type {type_checks[self.return_type]} but got {type(out)}"
         else:
             raise ValueError("No embeddings generated! make sure you passed a valid input")
 
