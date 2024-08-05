@@ -59,13 +59,13 @@ class OpenAICompatibleLM(LM):
         self.max_retries = max_retries
         self.retry_delay = retry_delay
 
-    def completion(self, prompt: str) -> str:
+    def chat(self, messages: str) -> str:
         attempt = 0
         while attempt < self.max_retries:
             try:
                 response = self.client.chat.completions.create(
                     model=self.model,
-                    messages=[{"role": "user", "content": prompt}],
+                    messages=messages,
                     max_tokens=self.max_tokens,
                     **self.config
                 )
@@ -76,13 +76,13 @@ class OpenAICompatibleLM(LM):
                     raise e
                 time.sleep(self.retry_delay)
 
-    def stream_completion(self, prompt: str) -> Generator[str, None, None]:
+    def stream_chat(self, messages: str) -> Generator[str, None, None]:
         attempt = 0
         while attempt < self.max_retries:
             try:
                 response = self.client.chat.completions.create(
                     model=self.model,
-                    messages=[{"role": "user", "content": prompt}],
+                    messages=messages,
                     stream=True,
                     **self.config
                 )

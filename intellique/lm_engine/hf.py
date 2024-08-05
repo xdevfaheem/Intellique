@@ -5,11 +5,14 @@ import torch
 
 class HuggingFaceLM(LM):
 
-    def __init__(self, repo_id, quantize=True, cache_dir="./", device_map="auto", device=None, stop_ids=[], **generation_configs):
+    def __init__(self, repo_id, quantize=True, cache_dir="./", device_map="auto", device=None, stop_ids=[], tools=None, **generation_configs):
 
         # pass device map if multi compute device
         # if running on single device, pass device
 
+        self.tools = tools
+        self.config = generation_configs
+        self.config_keys = list(generation_configs.keys())
         self._tokenizer = AutoTokenizer.from_pretrained(repo_id, cache_dir=cache_dir)
         self.streamer = TextIteratorStreamer(self._tokenizer, skip_prompt=True, skip_special_tokens=True)
 
@@ -36,27 +39,26 @@ class HuggingFaceLM(LM):
             **generation_configs
         ))
         
-    def get_input(self, prompt):
-        message = [{"role": "user", "content": prompt}]
-        input = self._tokenizer.apply_chat_template(message, tools=toools, tokenize=False)
-        if bos_token:
-            input = bos_token+input
-        if generation_token:
-            input+=generation_token
+    def get_input(self, message):
+        input = self._tokenizer.apply_chat_template(message, tools=self.tools, tokenize=False)
+        if "bos_token" in self.config_keys:
+            input = self.config["bos_token"] + input
+        if "generation_token" in self.config_keys:
+            input+= self.config["generation_token"]
         tokenized_prompt = self._tokenizer(input, return_tensors="pt").to(self._llm.device)
         return tokenized_prompt, 
         
-    def completion(self, prompt, **kwargs):
+    def chat(self, messages, **kwargs):
         
-        input_ids = self.get_input(prompt)
+        input_ids = self.get_input(messages)
         with torch.no_grad():
             generation_kwargs = dict(input_ids=input_ids.input_ids, attention_mask=input_ids.attention_mask, generation_config=self.generation_config)
-            output = self._llm.generate(**generation_kwargs)
-            response = outputs[0][tokenized_prompt.input_ids.shape[-1]:] # cutt down prompt from response
+            outputs = self._llm.generate(**generation_kwargs)
+            response = outputs[0][input_ids.input_ids.shape[-1]:] # cutt down prompt from response
             return self._tokenizer.decode(response, skip_special_tokens=True)
 
-    def stream(self, prompt, **kwargs):
-        input_ids = self.get_input(prompt)
+    def stream_chat(self, messages, **kwargs):
+        input_ids = self.get_input(messages)
         with torch.no_grad():
             generation_kwargs = dict(input_ids=input_ids.input_ids, attention_mask=input_ids.attention_mask, streamer=self.streamer, generation_config=self.generation_config)
             thread = Thread(target=self._llm.generate, kwargs=generation_kwargs)

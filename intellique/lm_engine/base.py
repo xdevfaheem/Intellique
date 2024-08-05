@@ -4,9 +4,9 @@ from typing import Generator
 class LM(ABC):
 
     @abstractmethod
-    def completion(self, prompt) -> str:
+    def chat(self, messages) -> str:
         pass
 
     @abstractmethod
-    def stream_completion(self, prompt) -> Generator[str]:
+    def stream_chat(self, messages) -> Generator[str]:
         pass
