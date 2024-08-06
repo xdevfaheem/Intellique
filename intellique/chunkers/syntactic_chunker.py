@@ -1,17 +1,14 @@
 from __future__ import annotations
-
 import re
 import inspect
-
 from bisect import bisect_left
 from typing import Callable, Sequence, TYPE_CHECKING
 from functools import cache
 from itertools import accumulate
 from contextlib import suppress
-import mpire
-from tqdm import tqdm
+from tqdm.auto import tqdm
 import transformers
-from base import Chunker
+from base import Chunker, Chunk
 
 _NON_WHITESPACE_SEMANTIC_SPLITTERS = (
     '.', '?', '!', '*', # Sentence terminators.
@@ -24,9 +21,11 @@ _NON_WHITESPACE_SEMANTIC_SPLITTERS = (
 _memoized_token_counters = {}
 """A map of token counters to their memoized versions."""
 
-class HFTokenizerSyntacticChunker(Chunker):
+class SyntacticChunker(Chunker):
 
-    def __init__(self, tokenizer_repo: str, max_token_chars=None, chunk_size: int = None) -> None:
+    def __init__(self, tokenizer_repo: str, max_token_chars=None, chunk_size = None) -> None:
+        super().__init__()
+
         self.tokenizer = transformers.AutoTokenizer.from_pretrained(tokenizer_repo)
 
         # set max_token_char
@@ -164,7 +163,7 @@ class HFTokenizerSyntacticChunker(Chunker):
 
             # If the split is over the chunk size, recursively chunk it.
             if token_counter(split) > chunk_size:
-                chunks.extend(chunk(split, chunk_size, token_counter = token_counter, memoize = memoize, _recursion_depth = _recursion_depth + 1, _reattach_whitespace_splitters = _reattach_whitespace_splitters))
+                chunks.extend(self._chunk(split, chunk_size, token_counter = token_counter, memoize = memoize, _recursion_depth = _recursion_depth + 1, _reattach_whitespace_splitters = _reattach_whitespace_splitters))
 
             # If the split is equal to or under the chunk size, add it and any subsequent splits to a new chunk until the chunk size is reached.
             else:
@@ -175,34 +174,22 @@ class HFTokenizerSyntacticChunker(Chunker):
                 skips.update(range(i + 1, i + final_split_in_chunk_i))
 
                 # Add the chunk.
-                chunks.append(new_chunk)
+                chunks.append(Chunk(text=new_chunk))
 
             # If the splitter is not whitespace and the split is not the last split, add the splitter to the end of the last chunk if doing so would not cause it to exceed the chunk size otherwise add the splitter as a new chunk.
             if not splitter_is_whitespace and not (i == len(splits) - 1 or all(j in skips for j in range(i + 1, len(splits)))):
                 if token_counter(last_chunk_with_splitter := chunks[-1] + splitter) <= chunk_size:
                     chunks[-1] = last_chunk_with_splitter
                 else:
-                    chunks.append(splitter)
+                    chunks.append(Chunk(text=splitter))
 
         # If this is not a recursive call, remove any empty chunks.
         if not _recursion_depth:
-            chunks = list(filter(None, chunks))
-
+            chunks = [chunk for chunk in chunks if chunk.text.strip()]
         return chunks
 
-    def chunk(self, file_path: str, processes=1) -> list[str]:
-        """Chunk a text."""
+    def chunk(self, file_path: str) -> list[Chunk]:
 
         texts = self._extract_text(file_path)
-
         if isinstance(texts, str):
             return self._chunk(texts, self.chunk_size, self.token_counter, memoize = False)
-
-        # elif (not isinstance(texts, str) & processes=1):
-        #     texts = tqdm(texts, desc="Chunking", total=len(texts), unit="string")
-        #     return [self._chunk(text, self.chunk_size, self.token_counter, memorize = False) for text in texts]
-
-        # else:
-        #     with mpire.WorkerPool(processes, use_dill = True) as pool:
-        #         texts = tqdm(texts, desc="Chunking", total=len(texts), unit="string")
-        #         return pool.map(self._chunk, texts, progress_bar = True)

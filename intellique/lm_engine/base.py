@@ -4,9 +4,9 @@ from typing import Generator, Dict, List
 class LM(ABC):
 
     @abstractmethod
-    def chat(self, messages: List[Dict[str, str]]) -> str:
+    def chat(self, messages: List[Dict[str, str]], **kwargs) -> str:
         pass
 
     @abstractmethod
-    def stream_chat(self, messages: List[Dict[str, str]]) -> Generator[str]:
+    def stream_chat(self, messages: List[Dict[str, str]], **kwargs) -> Generator[str]:
         pass

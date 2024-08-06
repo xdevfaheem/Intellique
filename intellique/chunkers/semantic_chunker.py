@@ -1,27 +1,22 @@
-from nltk import sent_tokenize
 import spacy
-from base import Chunker
+from base import Chunker, Chunk
+from intellique.embeddings.hf_transformers import HFEmbedding
+from tqdm.auto import tqdm
+import numpy as np
 
-class AdjacentSentenceClustering(Chunker):
+class AdjacentSentenceClustering(Chunker): # can be called as Semantic Chunker
 
-    def __init__(self, embedder):
-        # super.__init__(embedder, embedder.similarity_fn)
+    def __init__(self, embedder: HFEmbedding):
+        super.__init__()
+        
         self.embedder = embedder
-        self.spacy_nlp = spacy.load('en_core_web_sm')
         self.similarity_fn = embedder.get_similarity
-
-    def _split_sentences(self, text):
-        # Use regular expressions to split the text into sentences based on punctuation followed by whitespace.
-        # sentences = re.split(r'(?<=[.?!])\s+', text) # self.spacy_nlp(text).sents
-        sentences = [s.text for s in self.spacy_nlp(text).sents]
-        return sentences # [sent.text for sent in sentences]
 
     def get_embeddings(self, texts):
 
         # generate embeddings for a list of texts using a pre-trained model and handle any exceptions.
         embeddings = self.embedder(texts, batch_size=32, progress_bar=True, return_type="list")
         return embeddings
-
 
     def _combine_sentences(self, sentences):
         # Create a buffer by combining each sentence with its previous and next sentence to provide a wider context.
@@ -47,7 +42,7 @@ class AdjacentSentenceClustering(Chunker):
     def _pipeline(self, doc_text):
 
         # split into sentences
-        single_sentences_list = self._split_sentences(doc_text)
+        single_sentences_list = self.split_sentences(doc_text)
         self.sents = single_sentences_list
 
         # combine the current sentence with previuos and next sentences
@@ -83,21 +78,21 @@ class AdjacentSentenceClustering(Chunker):
                 si = 0
                 for i in ts_indices:
                     sub_chunk = ' '.join(self.sents[si:i+1])
-                    chunks.append(sub_chunk)
+                    chunks.append(Chunk(text=sub_chunk))
                     si = i+1
 
                 if si < len(self.sents):
                     sub_chunk = ' '.join(self.sents[si:])
-                    chunks.append(sub_chunk)
+                    chunks.append(Chunk(text=sub_chunk))
 
             else:
-                chunks.append(chunk)
+                chunks.append(Chunk(text=chunk))
                 start_index = index + 1
 
         # If there are any sentences left after the last breakpoint, add them as the final chunk.
         if start_index < len(self.sents):
             chunk = ' '.join(self.sents[start_index:])
-            chunks.append(chunk)
+            chunks.append(Chunk(text=chunk))
 
         # Return the list of text chunks.
-        return [chunk for chunk in chunks if chunk.strip()] # filter out empty whitespace para
+        return [chunk for chunk in chunks if chunk.text.strip()] # filter out empty whitespace para

@@ -1,16 +1,12 @@
-from base import Chunker
+from base import Chunker, Chunk
+from intellique.utils import install_package
+from typing import List
 
-class LangchainSpacyChunker(Chunker):
+class SpacyChunker(Chunker):
 
     def __init__(self, pipeline="en_core_web_sm", sep="\n\n", max_len=1_000_000, chunk_size=2000, chunk_overlap_percentage=0.050):
+        super().__init__()
 
-        try:
-            import spacy
-        except ImportError:
-            print("spacy library is not installed. installing it now")
-            install_package("spacy")
-
-        self.sentencizer = spacy.load(pipeline, exclude=["ner", "tagger"])
         self.sentencizer.max_length = max_len
         self._sep = sep
         self._chunk_size = chunk_size
@@ -34,14 +30,14 @@ class LangchainSpacyChunker(Chunker):
                 > self._chunk_size
             ):
                 if total > self._chunk_size:
-                    logger.warning(
+                    print.warning(
                         f"Created a chunk of size {total}, "
                         f"which is longer than the specified {self._chunk_size}"
                     )
                 if len(current_doc) > 0:
                     doc = self._join_docs(current_doc, separator)
                     if doc is not None:
-                        docs.append(doc)
+                        docs.append(Chunk(text=doc))
                     # Keep on popping if:
                     # - we have a larger chunk than in the chunk overlap
                     # - or if we still have any chunks and the length is long
@@ -58,10 +54,11 @@ class LangchainSpacyChunker(Chunker):
             total += _len + (separator_len if len(current_doc) > 1 else 0)
         doc = self._join_docs(current_doc, separator)
         if doc is not None:
+            chunk = Chunk(text=doc)
             docs.append(doc)
         return docs
 
-    def chunk(self, path):
+    def chunk(self, path) -> List[Chunk]:
         texts = self._extract_text(path)
-        splits = (s.text for s in self.sentencizer(texts).sents)
+        splits = self.split_sentences(texts)
         return self._merge_splits(splits, self._sep)
