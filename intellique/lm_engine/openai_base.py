@@ -65,7 +65,9 @@ class OpenAICompatibleLM(LM):
     def chat(self, messages: str, **kwargs) -> str:
         
         # enable structured output
-        # NOTE: using instructor for structured output support as of now. need to look into `response_format` arg in llamacpp and search for similar support for llamafile in near future.  
+        # NOTE: using instructor for structured output support as of now.
+        # need to look into `response_format` arg in llamacpp (https://github.com/abetlen/llama-cpp-python/blob/main/examples/notebooks/Multimodal.ipynb) and 
+        # search for similar support for llamafile (https://github.com/Mozilla-Ocho/llamafile/discussions/528) in near future.  
         response_model=kwargs.get("response_model", None)
         if response_model and isinstance(response_model, BaseModel):
             response_model_info = self.instructor_client.chat.completions.create(
