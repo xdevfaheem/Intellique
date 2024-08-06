@@ -2,7 +2,7 @@ from base import Chunker, Chunk
 from intellique.utils import install_package
 from typing import List
 
-class SpacyChunker(Chunker):
+class SpacySyntacticChunker(Chunker):
 
     def __init__(self, pipeline="en_core_web_sm", sep="\n\n", max_len=1_000_000, chunk_size=2000, chunk_overlap_percentage=0.050):
         super().__init__()
@@ -16,8 +16,7 @@ class SpacyChunker(Chunker):
         return separator.join(docs).strip()
 
     def _merge_splits(self, splits: str, separator: str):
-        # We now want to combine these smaller pieces into medium size
-        # chunks to send to the LLM.
+        # adapted from: https://github.com/langchain-ai/langchain/blob/master/libs/text-splitters/langchain_text_splitters/base.py#L107
         separator_len = len(separator)
 
         docs = []
