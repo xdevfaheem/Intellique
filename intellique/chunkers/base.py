@@ -2,6 +2,10 @@ from abc import ABC, abstractmethod
 from typing import List, Dict, Any, Field
 import pymupdf
 import docx
+import requests
+from bs4 import BeautifulSoup
+import csv
+import json
 from pydantic import BaseModel
 from intellique.utils import install_package
 
@@ -27,16 +31,42 @@ class Chunker(ABC):
     def _extract_text(self, file_path: str):
         text = ""
 
+        # Handle PDF file
         if file_path.endswith(".pdf"):
             pdf = pymupdf.open(file_path)
             for page in pdf:
                 text += page.get_text()
 
+        # Handle word file
         elif file_path.endswith(".docx"):
             doc = docx.Document(file_path)
-            full_text = []
             for para in doc.paragraphs:
                 text += para.text # + "\n"
+
+        # Handle plain text files
+        elif file_path.endswith(".txt"):
+            with open(file_path, 'r', encoding='utf-8') as file:
+                text = file.read()
+
+        # Handle CSV files
+        elif file_path.endswith(".csv"):
+            with open(file_path, 'r', encoding='utf-8') as file:
+                reader = csv.reader(file)
+                for row in reader:
+                    text += ' '.join(row) + "\n"
+
+        # Handle JSON files
+        elif file_path.endswith(".json"):
+            with open(file_path, 'r', encoding='utf-8') as file:
+                data = json.load(file)
+                text = json.dumps(data, indent=4)
+
+        # Handle webpage
+        elif file_path.startswith("http://") or file_path.startswith("https://"):
+            response = requests.get(file_path)
+            soup = BeautifulSoup(response.content, 'html.parser')
+            text = soup.get_text(separator='\n')
+
         return text.strip()
     
     def split_sentences(self, text):
