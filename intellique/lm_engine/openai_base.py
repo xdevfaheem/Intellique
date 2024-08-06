@@ -3,6 +3,8 @@ from openai import OpenAI as OpenAIClient
 from typing import Generator
 from openai import OpenAIError
 import time
+import instructor
+from instructor import Mode
 from pydantic import BaseModel, Field, condecimal
 from typing import List, Union, Dict, Optional
 
@@ -49,17 +51,31 @@ class OpenAICompletionConfig(BaseModel):
 
 class OpenAICompatibleLM(LM):
     
-    def __init__(self, api_key: str = "sk-xxx", base_url: str = "https://api.openai.com/v1", model: str = "text-davinci-003", max_retries: int = 3, retry_delay: float = 1.0, **kwargs):
+    def __init__(self, api_key: str = "anything", base_url: str = "https://api.openai.com/v1", model: str = "oai-compatible-model", max_retries: int = 3, retry_delay: float = 1.0, **kwargs):
         self.client = OpenAIClient(
             api_key=api_key,
             base_url=base_url
         )
+        self.instructor_client = instructor.client.from_openai(self.client, mode=Mode.JSON_SCHEMA)
         self.model = model
         self.config = OpenAICompletionConfig(**kwargs).model_dump()
         self.max_retries = max_retries
         self.retry_delay = retry_delay
 
-    def chat(self, messages: str) -> str:
+    def chat(self, messages: str, **kwargs) -> str:
+        
+        # enable structured output
+        # NOTE: using instructor for structured output support as of now. need to look into `response_format` arg in llamacpp and search for similar support for llamafile in near future.  
+        response_model=kwargs.get("response_model", None)
+        if response_model and isinstance(response_model, BaseModel):
+            response_model_info = self.instructor_client.chat.completions.create(
+                    model=self.model,
+                    response_model=response_model,
+                    messages=messages,
+                    max_retries=self.max_retries
+                )
+            return response_model_info
+        
         attempt = 0
         while attempt < self.max_retries:
             try:
@@ -76,7 +92,12 @@ class OpenAICompatibleLM(LM):
                     raise e
                 time.sleep(self.retry_delay)
 
-    def stream_chat(self, messages: str) -> Generator[str, None, None]:
+    def stream_chat(self, messages: str, **kwargs) -> Generator[str, None, None]:
+
+        response_model=kwargs.get("response_model", None)
+        if response_model:
+            raise RuntimeError("Structure Output is not supported in the `stream_chat` api for openai compatible llms.")
+        
         attempt = 0
         while attempt < self.max_retries:
             try:

@@ -1,12 +1,12 @@
 from abc import ABC, abstractmethod
-from typing import Generator
+from typing import Generator, Dict, List
 
 class LM(ABC):
 
     @abstractmethod
-    def chat(self, messages) -> str:
+    def chat(self, messages: List[Dict[str, str]]) -> str:
         pass
 
     @abstractmethod
-    def stream_chat(self, messages) -> Generator[str]:
+    def stream_chat(self, messages: List[Dict[str, str]]) -> Generator[str]:
         pass
