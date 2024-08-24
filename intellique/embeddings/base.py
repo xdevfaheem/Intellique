@@ -4,5 +4,5 @@ from typing import Union, List
 class Embedder(ABC):
 
     @abstractmethod
-    def embed(self, text) -> Union[List[float], List[List[Float]]]:
+    def embed(self, text) -> Union[List[float], List[List[float]]]:
         pass

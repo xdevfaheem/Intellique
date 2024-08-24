@@ -13,7 +13,7 @@ class OpenAIEmbedding(Embedder):
         if isinstance(text, str):
             text = [text.replace("\n", " ")]
             
-        response = openai.Embedding.create(
+        response = openai.embeddings.create(
             input=text,
             model=self.model
         )
