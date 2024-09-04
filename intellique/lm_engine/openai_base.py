@@ -62,6 +62,10 @@ class OpenAICompatibleLM(LM):
         self.max_retries = max_retries
         self.retry_delay = retry_delay
 
+    @property
+    def is_function_calling_supported(self):
+        return True
+
     def chat(self, messages: str, **kwargs) -> str:
         
         # enable structured output
@@ -84,10 +88,9 @@ class OpenAICompatibleLM(LM):
                 response = self.client.chat.completions.create(
                     model=self.model,
                     messages=messages,
-                    max_tokens=self.max_tokens,
                     **self.config
                 )
-                return response.choices[0].message['content'].strip()
+                return response.choices[0].message
             except OpenAIError as e:
                 attempt += 1
                 if attempt >= self.max_retries:
@@ -113,7 +116,7 @@ class OpenAICompatibleLM(LM):
                     if "choices" in chunk:
                         for choice in chunk["choices"]:
                             if "message" in choice:
-                                yield choice["message"]["content"]
+                                yield choice["message"]
                 return
             except OpenAIError as e:
                 attempt += 1

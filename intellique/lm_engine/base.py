@@ -10,3 +10,7 @@ class LM(ABC):
     @abstractmethod
     def stream_chat(self, messages: List[Dict[str, str]], **kwargs) -> Generator[str]:
         pass
+    
+    @property
+    def is_function_calling_supported():
+        pass
